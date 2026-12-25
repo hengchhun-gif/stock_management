@@ -17,6 +17,12 @@ return Application::configure(
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        if (env('RAILWAY_ENVIRONMENT_ID')) {
+            $middleware->trustProxies(
+                at: '*',
+                headers: \Illuminate\Http\Request::HEADER_X_FORWARDED_PROTO,
+            );
+        }
 
         $middleware->alias([
             'role' => RoleMiddleware::class,

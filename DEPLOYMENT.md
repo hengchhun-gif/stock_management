@@ -1,5 +1,13 @@
 # Stock Manager release checklist
 
+## Railway and Vercel
+
+Use the GitHub repository's main branch. Select `/backend` as Railway's service root and `/backend/railway.json` as its config file path. Provision a private PostgreSQL service and mount a durable photo volume at `/app/storage/app/public`. The Railway configuration runs migrations before release and checks `/up`. Confirm the target database and backups before enabling automatic releases.
+
+Set APP_ENV to production, APP_DEBUG to false, APP_URL to the HTTPS backend origin, FRONTEND_URL to the exact HTTPS frontend origin without a trailing slash, DB_CONNECTION to pgsql and DB_URL to the private PostgreSQL DATABASE_URL reference. Supply a persistent APP_KEY privately. Use database cache and sessions and a synchronous queue unless a worker is configured. For a clean database only, provide ADMIN_EMAIL and ADMIN_PASSWORD privately and run `php artisan db:seed --class=AdminSeeder --force` once. Remove bootstrap credentials from the service afterwards.
+
+Select `frontend` as Vercel's root with the Vite preset. Set VITE_API_URL to the backend HTTPS origin followed by `/api` and rebuild. Confirm the production domain matches FRONTEND_URL. Verify a direct browser visit to /login, API sign-in, a nested route refresh, and photo persistence across a redeploy. Do not send production records to a preview environment.
+
 ## Local verification
 
 Use a separate PostgreSQL database called `pet_inventory_test_2812` on a development server. The feature suite checks the database name and uses transactions. It skips the PostgreSQL cases on the default SQLite connection. Avoid cached production configuration when testing.
