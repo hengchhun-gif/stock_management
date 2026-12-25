@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+:root {
+    font-family: Inter, Arial, sans-serif;
+    color: #0f172a;
+    background-color: #f1f5f9;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:disabled {
+    cursor: not-allowed;
+}
+
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+.workspace .panel { @apply rounded-2xl border border-slate-200 bg-white p-5 shadow-sm; }
+.workspace .fields { @apply flex flex-wrap items-end gap-3; }
+.workspace label { @apply grid min-w-0 gap-1 text-sm font-medium text-slate-600; }
+.workspace .fields label { flex: 1 1 145px; }
+.workspace input:not([type=checkbox]), .workspace select { @apply w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:outline-blue-500; }
+.workspace button { @apply rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50; }
+.workspace button.primary { @apply border-blue-600 bg-blue-600 text-white hover:bg-blue-700; }
+.workspace button.danger { @apply text-red-700; }
+.workspace td,.workspace th { @apply border-b border-slate-100 p-3 align-middle; }
+.workspace th { @apply bg-slate-50 text-slate-600; }
+.workspace h2 { @apply text-lg font-semibold; }
