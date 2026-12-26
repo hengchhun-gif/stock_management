@@ -12,6 +12,9 @@ use App\Http\Controllers\Api\StockTransactionController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/catalog', [ProductController::class, 'index'])
+    ->middleware('throttle:60,1')->name('public.catalog');
+
 Route::post('/login', [AuthController::class, 'login'])
     ->middleware('throttle:5,1');
 

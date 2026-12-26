@@ -1,6 +1,7 @@
 import api from '../api/axios';
 
 const productService = {
+    getCatalog: async params => (await api.get('/catalog', { params })).data,
 
     getAll: async (params = {}) => {
 

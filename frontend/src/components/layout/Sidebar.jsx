@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom';
 
 import {
     Boxes,
+    Store,
     LogOut,
     X,
 } from 'lucide-react';
@@ -141,6 +142,13 @@ export default function Sidebar({
                             );
 
                         })}
+
+                        {user.role === 'admin' && (
+                            <a href="/" target="_blank" rel="noopener noreferrer"
+                                className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm text-slate-300 hover:bg-slate-800">
+                                <Store size={20} /> View Store
+                            </a>
+                        )}
 
                     </div>
 

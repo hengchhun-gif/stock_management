@@ -10,13 +10,17 @@ class SettingsController extends Controller
 {
     public function show(): array
     {
-        return ['low_stock_alert' => DB::table('inventory_settings')->where('id', 1)->value('low_stock_alert') ?? 5];
+        return (array) DB::table('inventory_settings')->where('id', 1)
+            ->first(['low_stock_alert', 'store_name']);
     }
 
     public function update(Request $request): array
     {
-        $data = $request->validate(['low_stock_alert' => ['required', 'integer', 'between:0,1000000']]);
-        DB::table('inventory_settings')->upsert([['id' => 1] + $data], ['id'], ['low_stock_alert']);
+        $data = $request->validate([
+            'low_stock_alert' => ['required_without:store_name', 'integer', 'between:0,1000000'],
+            'store_name' => ['sometimes', 'required', 'string', 'max:80'],
+        ]);
+        DB::table('inventory_settings')->where('id', 1)->update($data);
 
         return $this->show();
     }

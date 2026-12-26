@@ -45,6 +45,42 @@ class InventoryWorkflowTest extends TestCase
             ->assertCreated()->assertJsonPath('data.quantity', 0)->json('data.id');
     }
 
+    public function test_only_admin_can_rename_public_store(): void
+    {
+        $this->putJson('/api/settings', ['low_stock_alert' => 17])->assertOk();
+        $this->putJson('/api/settings', ['store_name' => '  '])->assertUnprocessable();
+        $this->putJson('/api/settings', ['store_name' => str_repeat('a', 81)])->assertUnprocessable();
+        $this->putJson('/api/settings', ['store_name' => 'Happy Paws'])
+            ->assertOk()->assertJsonPath('low_stock_alert', 17);
+        $this->putJson('/api/settings', ['low_stock_alert' => 10])->assertJsonPath('store_name', 'Happy Paws');
+        foreach (['desk_manager', 'client'] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]), 'sanctum');
+            $this->putJson('/api/settings', ['store_name' => 'Other'])->assertForbidden();
+        }
+        $this->app['auth']->forgetGuards();
+        $this->putJson('/api/settings', ['store_name' => 'Other'])->assertUnauthorized();
+        $this->getJson('/api/catalog')->assertOk()->assertJsonPath('store_name', 'Happy Paws')
+            ->assertJsonMissingPath('low_stock_alert');
+    }
+
+    public function test_public_catalog_is_read_only_and_hides_inventory(): void
+    {
+        $id = $this->product();
+        $hidden = $this->product('M2');
+        $this->putJson("/api/products/$hidden", ['is_active' => false])->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/products')->assertUnauthorized();
+        $response = $this->getJson('/api/catalog?search=Dog&category_id='.$this->product['category_id'])
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $id)
+            ->assertJsonPath('filters.types.0.name', 'Folding');
+        $this->assertSame(['id', 'name', 'size', 'category', 'product_type', 'photo', 'selling_price'],
+            array_keys($response->json('data.0')));
+        foreach (['sort_by=quantity', 'stock_status=in_stock', 'is_active=0'] as $filter) {
+            $this->getJson('/api/catalog?'.$filter)->assertForbidden();
+        }
+        $this->postJson('/api/products', $this->product)->assertUnauthorized();
+    }
+
     public function test_catalog_and_product_rules(): void
     {
         $id = $this->product();

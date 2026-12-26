@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Package } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { useQuery, useAction } from '../../hooks/useQuery'
@@ -33,13 +33,20 @@ function Classification({category, type, lists, editing=false}) {
 
 export default function Products() {
     const {user, hasPermission: can} = useAuth()
-    const client = user.role === 'client'
+    const client = !user || user.role === 'client'
     const [reset, clearForm] = useState(0)
     const [params, change] = useSearchParams()
-    const query = useQuery(products.getAll, Object.fromEntries(params))
-    const cats = useQuery(categories.getAll)
-    const kinds = useQuery(types.getAll)
-    const lists = {categories:cats.data, types:kinds.data}
+    const query = useQuery(user ? products.getAll : products.getCatalog, Object.fromEntries(params))
+    const storeName = query.data?.store_name
+    useEffect(() => {
+        if (!storeName) return
+        const previous = document.title
+        document.title = storeName
+        return () => { document.title = previous }
+    }, [storeName])
+    const cats = useQuery(user && categories.getAll)
+    const kinds = useQuery(user && types.getAll)
+    const lists = query.data?.filters ?? {categories:cats.data, types:kinds.data}
     const [edit, open] = useState(null)
     const {busy, message, run, clear} = useAction()
     const create = can('manage_products') && can('view_landed_cost') && can('change_selling_price')
@@ -75,8 +82,9 @@ export default function Products() {
         })
     }
 
-    return <Workspace title={client?'Product catalog':'Products'} message={message}
-        action={!client && create && !edit && <button disabled={busy || !lists.categories || !lists.types} className="primary" onClick={()=>start({})}>Add product</button>}>
+    return <Workspace title={!user ? <span className="break-all">{storeName ?? 'Store'}</span> : client ? 'Product catalog' : 'Products'} message={message}
+        action={!user ? <Link className="rounded-lg bg-blue-600 px-5 py-2 font-medium text-white hover:bg-blue-700" to="/login">Log in</Link>
+            : !client && create && !edit && <button disabled={busy || !lists.categories || !lists.types} className="primary" onClick={()=>start({})}>Add product</button>}>
         <Results query={cats}/><Results query={kinds}/>
         {edit && <form className="panel space-y-4" onSubmit={save}>
             <h2>{edit.id?'Edit product':'New product'}</h2>
@@ -96,7 +104,7 @@ export default function Products() {
             <div className="flex gap-2"><button className="primary" disabled={busy}>Save product</button>
                 <button type="button" disabled={busy} onClick={()=>start(null)}>Cancel</button></div>
         </form>}
-        <form className="panel fields" key={JSON.stringify([params.toString(),reset,Boolean(cats.data && kinds.data)])} onSubmit={e=>change(filters(e))}>
+        <form className="panel fields" key={JSON.stringify([params.toString(),reset,Boolean(lists.categories && lists.types)])} onSubmit={e=>change(filters(e))}>
             <Field label="Search" name="search" defaultValue={params.get('search') ?? ''}/>
             <Classification category={params.get('category_id')} type={params.get('type_id')} lists={lists}/>
             <Field label="Size" name="size" defaultValue={params.get('size') ?? ''}/>
