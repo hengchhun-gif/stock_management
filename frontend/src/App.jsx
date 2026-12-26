@@ -37,13 +37,15 @@ function HomeRedirect() {
 
     const { user } = useAuth();
 
+    if (!user) {
+        return <main className="min-h-screen bg-slate-50 p-4 sm:p-8">
+            <div className="mx-auto max-w-screen-2xl"><Catalog /></div>
+        </main>
+    }
+
     return (
         <Navigate
-            to={
-                user
-                    ? getRoleRedirect(user.role)
-                    : '/login'
-            }
+            to={getRoleRedirect(user.role)}
             replace
         />
     );

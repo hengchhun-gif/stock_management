@@ -34,7 +34,7 @@ class ProductResource extends JsonResource
         ];
 
         // Client can only receive catalog information
-        if ($user->isClient()) {
+        if ($request->routeIs('public.catalog') || ! $user || $user->isClient()) {
             return $data;
         }
 

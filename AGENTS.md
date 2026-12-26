@@ -427,6 +427,7 @@ Authentication currently uses an in-memory access token. Refreshing the browser 
 ## 11. Frontend Routes
 
 ### Public
+- / (read-only guest catalog, signed-in users redirect by role)
 - /login
 
 ### Admin
@@ -555,12 +556,15 @@ Verify the actual response rather than assuming this example is correct.
 - Step 33 implemented the read-only client catalog using the restricted Laravel product resource.
 - Step 34 implemented sales grouping and charts, top products and inventory reporting.
 - Step 35 completed local build, lint, role and functional checks. See DEPLOYMENT.md for release preparation. No production deployment was performed.
+- Public homepage added on 2026-12-26. Guests can browse active products through GET /api/catalog with the same field and filter restrictions as clients. Frontend lint and build passed, and the isolated PostgreSQL suite passed 8 tests with 126 assertions. Browser verification remains pending.
 
 PostgreSQL suite on 2026-12-26 passed 7 tests with 108 assertions. The default SQLite test configuration skips the PostgreSQL workflows. Use the isolated database instructions in DEPLOYMENT.md. Chrome checks used a second isolated database with synthetic accounts, sign-in and logout, product creation and editing, stock receipts, checkout, reports, users, permissions, settings, manager dashboard and catalog. Desktop and narrow-window checks passed. Staging, load testing and production infrastructure review remain separate.
 
 Product management must support SKU, size, photo upload, landed cost, selling price, gross profit, search, filtering, pagination and permission-based editing.
 
 ## 16. Local Development
+
+Store settings added on 2026-12-26. Admins can change the public heading and browser tab title in Settings. View Store opens the public homepage in a new tab. The default is HH Store. The local migration, lint, build and isolated PostgreSQL suite (9 tests, 141 assertions) passed. Browser checks remain pending.
 
 Project location:
 

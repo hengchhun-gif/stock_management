@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ProductResource;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -18,9 +19,8 @@ class ProductController extends Controller
     // Get all products
     public function index(Request $request)
     {
-        $user = $request->user();
-
-        $isClient = $user->isClient();
+        $public = $request->routeIs('public.catalog');
+        $isClient = $public || $request->user()->isClient();
 
         $data = $request->validate([
             'category_id' => [
@@ -265,10 +265,25 @@ class ProductController extends Controller
         // Pagination
         $perPage = $data['per_page'] ?? 20;
 
-        return ProductResource::collection(
+        $products = ProductResource::collection(
             $query->paginate($perPage)
                 ->withQueryString()
         );
+
+        if ($public) {
+            $active = fn ($query) => $query->where('is_active', true);
+            $products->additional([
+                'store_name' => DB::table('inventory_settings')->where('id', 1)->value('store_name'),
+                'filters' => [
+                    'categories' => Category::whereHas('products', $active)
+                        ->orderBy('name')->get(['id', 'name'])->toBase()->map->only(['id', 'name']),
+                    'types' => ProductType::whereHas('products', $active)
+                        ->orderBy('name')->get(['id', 'category_id', 'name'])->toBase()->map->only(['id', 'category_id', 'name']),
+                ],
+            ]);
+        }
+
+        return $products;
     }
 
     public function show(Request $request, Product $product)
