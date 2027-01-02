@@ -2,7 +2,8 @@ import { useState } from 'react';
 
 import {
     Navigate,
-    useNavigate,
+    Link,
+    useSearchParams,
 } from 'react-router-dom';
 
 import {
@@ -25,9 +26,9 @@ import {
     getErrorMessage,
 } from '../../utils/errorHandler';
 
-export default function Login() {
+export default function Login({ onRegister }) {
 
-    const navigate = useNavigate();
+    const [params] = useSearchParams();
 
     const { login, loading, user } = useAuth();
 
@@ -50,15 +51,10 @@ export default function Login() {
 
         try {
 
-            const loggedInUser = await login({
+            await login({
                 email: email.trim(),
                 password,
             });
-
-            navigate(
-                getRoleRedirect(loggedInUser.role),
-                { replace: true }
-            );
 
         } catch (error) {
 
@@ -71,7 +67,7 @@ export default function Login() {
 
         return (
             <Navigate
-                to={getRoleRedirect(user.role)}
+                to={getRoleRedirect(user.role, params.get('product'))}
                 replace
             />
         );
@@ -79,7 +75,7 @@ export default function Login() {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-100 p-6">
+        <div className={onRegister ? '' : 'min-h-screen flex items-center justify-center bg-slate-100 p-6'}>
 
             <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-8">
 
@@ -97,7 +93,7 @@ export default function Login() {
                     </div>
 
                     <h1 className="text-2xl font-bold text-slate-900">
-                        Stock Management
+                        {onRegister ? 'Welcome back' : 'Stock Management'}
                     </h1>
 
                     <p className="text-slate-500 mt-2">
@@ -255,8 +251,11 @@ export default function Login() {
 
                 </form>
 
-                <p className="text-center text-sm text-slate-400 mt-8">
-                    Stock Management System
+                <p className="text-center text-sm text-slate-600 mt-6">
+                    New customer? {onRegister
+                        ? <button className="font-semibold text-blue-700" onClick={onRegister}>Register</button>
+                        : <Link className="font-semibold text-blue-700 hover:underline"
+                            to={{ pathname: '/register', search: params.toString() }}>Register</Link>}
                 </p>
 
             </div>

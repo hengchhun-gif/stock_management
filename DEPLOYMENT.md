@@ -50,3 +50,7 @@ On a new development machine provision an empty test database and run `php artis
 - Managers see their own sales and reports. Profit requires both cost and profit permissions. Only administrators manage accounts and system settings.
 - Review permissions when creating a manager. Existing defaults enable categories, products, stock and sales. A role change clears permission overrides and revokes existing tokens. Sign in again after permission changes to refresh the menu.
 - Existing case variants of category names are preserved. The category API checks new names without regard to letter case. Confirm category IDs before attaching types.
+
+## Customer verification email
+
+Configure Laravel's MAIL_MAILER=smtp, MAIL_HOST, MAIL_PORT, MAIL_SCHEME, MAIL_USERNAME, MAIL_PASSWORD and MAIL_FROM_ADDRESS privately with the sending provider's settings. Keep credentials out of source control. Use a verified sender and a shared persistent cache supporting locks for multiple backend instances. Refresh cached configuration after changes. Test delivery to a controlled Gmail inbox before opening registration. Local log delivery records codes in the private Laravel log and sends no email.

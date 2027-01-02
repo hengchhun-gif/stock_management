@@ -137,7 +137,7 @@ Desk Managers can view their own sales and sales reports. Do not expose other us
 
 ### Client
 
-Read-only product catalog.
+Read-only product catalog with single-product order requests. Clients can submit orders for Admin review. They cannot confirm sales or change inventory.
 
 Clients can view:
 - Product name
@@ -304,7 +304,7 @@ POST /api/logout
 
 Use Laravel Sanctum Bearer tokens.
 
-No public registration. Admin creates user accounts.
+Guests can register only as Clients through POST /api/register and POST /api/register/verify. Staff account creation remains Admin-only.
 
 ### Users and Permissions
 
@@ -427,7 +427,7 @@ Authentication currently uses an in-memory access token. Refreshing the browser 
 ## 11. Frontend Routes
 
 ### Public
-- / (read-only guest catalog, signed-in users redirect by role)
+- / (guest and Client storefront with popup authentication, staff redirect by role)
 - /login
 
 ### Admin
@@ -437,6 +437,7 @@ Authentication currently uses an in-memory access token. Refreshing the browser 
 - /admin/products
 - /admin/inventory
 - /admin/sales
+- /admin/orders
 - /admin/reports
 - /admin/users
 - /admin/settings
@@ -561,6 +562,34 @@ Verify the actual response rather than assuming this example is correct.
 PostgreSQL suite on 2026-12-26 passed 7 tests with 108 assertions. The default SQLite test configuration skips the PostgreSQL workflows. Use the isolated database instructions in DEPLOYMENT.md. Chrome checks used a second isolated database with synthetic accounts, sign-in and logout, product creation and editing, stock receipts, checkout, reports, users, permissions, settings, manager dashboard and catalog. Desktop and narrow-window checks passed. Staging, load testing and production infrastructure review remain separate.
 
 Product management must support SKU, size, photo upload, landed cost, selling price, gross profit, search, filtering, pagination and permission-based editing.
+
+### My profile
+
+Signed-in users open /profile from the navbar. POST /api/me updates their name, email and optional photo. GET /api/me/photo serves their private image. Persist storage/app/private/profiles across deployments. PATCH /api/me/password revokes other tokens. Email and password changes require the current password.
+
+Frontend lint and build passed. The isolated PostgreSQL suite including catalog, store settings and profile passed 11 tests with 178 assertions. Browser verification remains pending.
+
+The shared product page no longer displays minimum and maximum price filters and ignores those parameters in saved links. Selling prices remain visible. Frontend lint and build passed.
+
+### Public storefront design
+
+Admin Settings supports a logo, cover and description with local image previews. The public store uses bundled defaults until images are uploaded. Persist storage/app/public/branding with the other public uploads. Images are limited to 2 MB each. Local migration, frontend lint and build passed, and the isolated PostgreSQL suite passed 12 tests with 195 assertions. Visual browser checks remain pending.
+
+Public search now appears above the cover. The public page omits category buttons and category, type and size filters. Signed-in filters remain unchanged. Frontend lint and build passed.
+
+### Customer signup
+
+Guest product clicks lead to login or registration. Gmail verification creates a Client and returns them to the selected variant. The 4-digit code expires after five minutes or five failures. Resend waits 60 seconds. Existing accounts may have a null phone. Local and isolated test migrations passed, as did lint, build, 15 PostgreSQL tests with 241 assertions and mobile Chrome registration with simulated responses. Real mail delivery is pending SMTP configuration. Checkout remains separate.
+
+### Storefront orders
+
+Customers stay on the storefront after popup login or registration. Order Now opens the selected variant with quantity, contact and delivery fields. The separate /catalog route retains signed-in filters. POST /api/orders accepts Client requests without revealing or reserving inventory. Admins review GET /api/orders?status=pending and PATCH /api/orders/{id} through /admin/orders. Confirming creates a sale with stock deductions in the same transaction. Rejection leaves stock unchanged.
+
+The orders migration ran locally and on isolated PostgreSQL. Lint, build and 17 tests with 284 assertions passed. Chrome checks with simulated responses covered mobile registration, desktop login, retained search, order receipt and Admin confirmation. Live email and end-to-end ordering against a running server were not tested.
+
+### Initial stock on product creation
+
+Users with product creation and manage_stock permissions can enter initial_stock on active products. Positive amounts create a Stock IN in the same database transaction. Blank or zero starts at zero. Use Inventory for later changes. Frontend lint and build passed. Both new PostgreSQL tests passed. The full suite passed 18 of 19 tests with a password validation failure in test_user_administration. Browser verification remains pending.
 
 ## 16. Local Development
 

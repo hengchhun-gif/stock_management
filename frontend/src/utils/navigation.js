@@ -8,12 +8,14 @@ import {
     Users,
     Settings,
     Store,
+    ClipboardList,
 } from 'lucide-react';
 
 export const getNavigation = (role) => {
 
     if (role === 'client') {
         return [
+            { name: 'Store', path: '/', icon: Store },
             {
                 name: 'Product Catalog',
                 path: '/catalog',
@@ -48,6 +50,12 @@ export const getNavigation = (role) => {
             path: `${base}/inventory`,
             icon: Warehouse,
             permission: 'manage_stock',
+        },
+        {
+            name: 'Orders',
+            path: '/admin/orders',
+            icon: ClipboardList,
+            adminOnly: true,
         },
         {
             name: 'Sales',

@@ -1,4 +1,4 @@
-export const getRoleRedirect = (role) => {
+export const getRoleRedirect = (role, product) => {
 
     switch (role) {
 
@@ -9,7 +9,7 @@ export const getRoleRedirect = (role) => {
             return '/manager';
 
         case 'client':
-            return '/catalog';
+            return /^[1-9]\d*$/.test(product) ? '/?product_id=' + product : '/';
 
         default:
             return '/login';

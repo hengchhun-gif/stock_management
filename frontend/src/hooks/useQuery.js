@@ -18,6 +18,7 @@ export function useQuery(service, params = {}) {
     const ready = key === result.key && service === result.service
     return {
         ...(ready ? result : {}),
+        previousData: service === result.service ? result.data : undefined,
         loading: Boolean(service && !ready),
         reload: () => bump(n => n + 1),
     }

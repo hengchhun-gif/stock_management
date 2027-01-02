@@ -8,6 +8,7 @@ use App\Http\Resources\ProductResource;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductType;
+use App\Services\StockTransactionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -23,6 +24,7 @@ class ProductController extends Controller
         $isClient = $public || $request->user()->isClient();
 
         $data = $request->validate([
+            'product_id' => ['sometimes', 'integer', 'min:1'],
             'category_id' => [
                 'sometimes',
                 'integer',
@@ -145,6 +147,9 @@ class ProductController extends Controller
         // Client can only view active products
         if ($isClient) {
             $query->where('is_active', true);
+            if (isset($data['product_id'])) {
+                $query->whereKey($data['product_id']);
+            }
         }
 
         // Filter by category
@@ -273,7 +278,7 @@ class ProductController extends Controller
         if ($public) {
             $active = fn ($query) => $query->where('is_active', true);
             $products->additional([
-                'store_name' => DB::table('inventory_settings')->where('id', 1)->value('store_name'),
+                ...\App\Services\StoreBranding::publicData(),
                 'filters' => [
                     'categories' => Category::whereHas('products', $active)
                         ->orderBy('name')->get(['id', 'name'])->toBase()->map->only(['id', 'name']),
@@ -293,7 +298,7 @@ class ProductController extends Controller
         return new ProductResource($product->load(['category', 'productType']));
     }
 
-    public function store(Request $request)
+    public function store(Request $request, StockTransactionService $stock)
     {
         $user = $request->user();
         abort_unless($user->hasPermission(PermissionType::VIEW_LANDED_COST)
@@ -311,12 +316,31 @@ class ProductController extends Controller
             'selling_price' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
             'low_stock_alert' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
             'is_active' => ['sometimes', 'boolean'],
+            'initial_stock' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
             'quantity' => ['prohibited'],
             'photo' => ['prohibited'],
         ]);
 
         $data['low_stock_alert'] ??= DB::table('inventory_settings')->where('id', 1)->value('low_stock_alert') ?? 5;
-        $product = Product::create($data)->refresh()->load(['category', 'productType']);
+        $initial = (int) ($data['initial_stock'] ?? 0);
+        unset($data['initial_stock']);
+        if ($initial > 0 && ! ($data['is_active'] ?? true)) {
+            throw ValidationException::withMessages(['initial_stock' => 'Activate the product before adding stock.']);
+        }
+
+        $product = DB::transaction(function () use ($data, $initial, $stock, $user) {
+            $product = Product::create($data);
+            if ($initial > 0) {
+                $stock->create([
+                    'product_id' => $product->id,
+                    'type' => 'IN',
+                    'quantity' => $initial,
+                    'note' => 'Initial stock',
+                ], $user);
+            }
+
+            return $product->refresh()->load(['category', 'productType']);
+        });
 
         return (new ProductResource($product))->response()->setStatusCode(201);
     }
@@ -423,6 +447,7 @@ class ProductController extends Controller
             ],
 
             'quantity' => ['prohibited'],
+            'initial_stock' => ['prohibited'],
             'photo' => ['prohibited'],
         ]);
 
