@@ -595,6 +595,10 @@ Users with product creation and manage_stock permissions can enter initial_stock
 
 Run php artisan reverb:start from backend alongside Laravel and Vite. Staff dashboards subscribe to private-dashboard and reload their own authorized API results after successful inventory, catalog, sale, confirmed order and permission writes. Manual Refresh buttons were removed from both dashboards, Categories and Product Types. Error retry remains available. Frontend lint and build passed after removal. See DEPLOYMENT.md for configuration. Lint, build, channel authorization, notification tests and a local Reverb subscription and event delivery passed. Isolated PostgreSQL passed 20 of 21 tests. User administration password validation still fails. Browser checks remain pending.
 
+### Customer email receipts
+
+Admin confirmation sends an HTML receipt to the ordering account's email after the sale commits. Failed delivery is logged without undoing the sale. There is no automatic retry. All three order and receipt tests passed with simulated mail. Live SMTP delivery remains unverified. The isolated PostgreSQL suite passed 21 of 22 tests with the existing user administration password validation failure.
+
 ## 16. Local Development
 
 Store settings added on 2026-12-26. Admins can change the public heading and browser tab title in Settings. View Store opens the public homepage in a new tab. The default is HH Store. The local migration, lint, build and isolated PostgreSQL suite (9 tests, 141 assertions) passed. Browser checks remain pending.
