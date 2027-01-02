@@ -8,6 +8,8 @@ import {
 } from 'react-router-dom';
 
 import Login from './pages/auth/Login';
+import Register from './pages/auth/Register';
+import Profile from './pages/shared/Profile';
 
 import ProtectedRoute from './routes/ProtectedRoute';
 import PermissionRoute from './routes/PermissionRoute';
@@ -25,6 +27,7 @@ import ProductTypes from './pages/shared/ProductTypes';
 
 import Inventory from './pages/shared/Inventory'
 import Sales from './pages/shared/Sales'
+import Orders from './pages/admin/Orders'
 import Users from './pages/admin/Users'
 import Settings from './pages/admin/Settings'
 
@@ -37,10 +40,8 @@ function HomeRedirect() {
 
     const { user } = useAuth();
 
-    if (!user) {
-        return <main className="min-h-screen bg-slate-50 p-4 sm:p-8">
-            <div className="mx-auto max-w-screen-2xl"><Catalog /></div>
-        </main>
+    if (!user || user.role === 'client') {
+        return <Catalog storefront />
     }
 
     return (
@@ -59,6 +60,7 @@ export default function App() {
     return (
     <Suspense fallback={<Loading />}>
         <Routes>
+            <Route path="/register" element={<Register />} />
 
             <Route
                 path="/"
@@ -70,6 +72,12 @@ export default function App() {
                 element={<Login />}
             />
 
+
+            <Route element={<ProtectedRoute />}>
+                <Route element={<DashboardLayout />}>
+                    <Route path="/profile" element={<Profile />} />
+                </Route>
+            </Route>
 
             {/* ADMIN ROUTES */}
 
@@ -109,6 +117,7 @@ export default function App() {
                         element={<Inventory />}
                     />
 
+                    <Route path="orders" element={<Orders />} />
                     <Route
                         path="sales"
                         element={<Sales />}

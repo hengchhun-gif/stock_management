@@ -1,9 +1,10 @@
 import { Menu, UserCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 
 export default function Navbar({ onMenuClick }) {
 
-    const { user } = useAuth();
+    const { user, photoUrl } = useAuth();
 
     const roleNames = {
         admin: 'Administrator',
@@ -30,15 +31,15 @@ export default function Navbar({ onMenuClick }) {
 
             </div>
 
-            <div className="flex items-center gap-3">
+            <Link to="/profile" aria-label="My profile" title="My profile" className="flex min-w-0 items-center gap-3 rounded-xl p-1 hover:bg-slate-100">
 
-                <div className="w-11 h-11 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center">
-                    <UserCircle size={26} />
+                <div className="w-11 h-11 shrink-0 overflow-hidden bg-blue-100 text-blue-600 rounded-full flex items-center justify-center">
+                    {photoUrl ? <img src={photoUrl} alt="" className="size-full object-cover" /> : <UserCircle size={26} />}
                 </div>
 
-                <div>
+                <div className="min-w-0">
 
-                    <p className="text-sm font-semibold text-slate-800">
+                    <p className="truncate max-w-48 text-sm font-semibold text-slate-800">
                         {user?.name}
                     </p>
 
@@ -48,7 +49,7 @@ export default function Navbar({ onMenuClick }) {
 
                 </div>
 
-            </div>
+            </Link>
 
         </header>
     );

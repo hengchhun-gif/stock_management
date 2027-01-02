@@ -45,6 +45,36 @@ class InventoryWorkflowTest extends TestCase
             ->assertCreated()->assertJsonPath('data.quantity', 0)->json('data.id');
     }
 
+    public function test_initial_stock_is_recorded_only_on_creation(): void
+    {
+        foreach ([-1, 1.5, 1000001] as $invalid) {
+            $this->postJson('/api/products', $this->product + ['initial_stock' => $invalid])
+                ->assertJsonValidationErrors('initial_stock');
+        }
+        $this->postJson('/api/products', $this->product + ['initial_stock' => 5, 'is_active' => false])
+            ->assertJsonValidationErrors('initial_stock');
+        $id = $this->postJson('/api/products', $this->product + ['initial_stock' => '10'])
+            ->assertCreated()->assertJsonPath('data.quantity', 10)->json('data.id');
+        $this->assertDatabaseHas('stock_transactions', [
+            'product_id' => $id, 'user_id' => $this->admin->id, 'type' => 'IN',
+            'quantity' => 10, 'previous_quantity' => 0, 'new_quantity' => 10,
+        ]);
+        $this->putJson("/api/products/$id", ['initial_stock' => 3])->assertJsonValidationErrors('initial_stock');
+    }
+
+    public function test_initial_stock_requires_stock_permission(): void
+    {
+        $manager = User::factory()->create(['role' => 'desk_manager']);
+        $this->putJson("/api/users/$manager->id/permissions", ['permissions' => [
+            'manage_products' => true, 'view_landed_cost' => true,
+            'change_selling_price' => true, 'manage_stock' => false,
+        ]])->assertOk();
+        $this->actingAs($manager, 'sanctum');
+        $this->postJson('/api/products', $this->product + ['initial_stock' => 5])->assertForbidden();
+        $id = $this->product();
+        $this->assertDatabaseMissing('stock_transactions', ['product_id' => $id]);
+    }
+
     public function test_only_admin_can_rename_public_store(): void
     {
         $this->putJson('/api/settings', ['low_stock_alert' => 17])->assertOk();
@@ -81,6 +111,83 @@ class InventoryWorkflowTest extends TestCase
         $this->postJson('/api/products', $this->product)->assertUnauthorized();
     }
 
+    public function test_private_profile_updates(): void
+    {
+        Storage::fake('local');
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/me')->assertUnauthorized();
+        $this->getJson('/api/me/photo')->assertUnauthorized();
+        $this->patchJson('/api/me/password')->assertUnauthorized();
+        $password = Str::random(24);
+        $client = User::factory()->create(['role' => 'client', 'password' => $password]);
+        $this->actingAs($client, 'sanctum');
+        $data = ['name' => 'Updated', 'email' => 'new@example.test'];
+        $this->postJson('/api/me', $data)->assertJsonValidationErrors('current_password');
+        $data['current_password'] = $password;
+        $this->postJson('/api/me', ['role' => 'admin', 'permissions' => ['manage_users' => true],
+            'id' => $this->admin->id] + $data)->assertJsonValidationErrors(['role', 'permissions', 'id']);
+        $this->postJson('/api/me', ['email' => $this->admin->email] + $data)->assertJsonValidationErrors('email');
+        $this->postJson('/api/me', ['photo' => UploadedFile::fake()->create('file.txt')] + $data)
+            ->assertJsonValidationErrors('photo');
+        $photo = UploadedFile::fake()->createWithContent('avatar.png',
+            base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5kAAAAASUVORK5CYII='));
+        $this->postJson('/api/me', ['photo' => $photo] + $data)->assertOk()
+            ->assertJsonPath('user.role', 'client')->assertJsonPath('user.name', 'Updated')
+            ->assertJsonMissingPath('user.password');
+        $this->assertSame($data['email'], $client->fresh()->email);
+        $this->getJson('/api/me/photo')->assertOk();
+        foreach ([$this->admin, User::factory()->create(['role' => 'desk_manager'])] as $user) {
+            $this->actingAs($user, 'sanctum');
+            $this->getJson('/api/me/photo')->assertNotFound();
+            $this->postJson('/api/me', ['email' => $user->email, 'name' => 'Updated'])->assertOk();
+        }
+    }
+
+    public function test_password_change_preserves_only_current_token(): void
+    {
+        $old = Str::random(24);
+        $new = Str::random(24);
+        $user = User::factory()->create(['role' => 'client', 'password' => $old]);
+        $user->createToken('other');
+        $current = $user->createToken('current');
+        $this->app['auth']->forgetGuards();
+        $this->withToken($current->plainTextToken);
+        $data = ['current_password' => $old, 'password' => $new, 'password_confirmation' => $new];
+        $this->patchJson('/api/me/password', ['current_password' => 'wrong'] + $data)
+            ->assertJsonValidationErrors('current_password');
+        $this->patchJson('/api/me/password', ['password_confirmation' => 'wrong'] + $data)
+            ->assertJsonValidationErrors('password');
+        $this->patchJson('/api/me/password', $data)->assertNoContent();
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check($new, $user->fresh()->password));
+        $this->assertSame([$current->accessToken->id], $user->tokens()->pluck('id')->all());
+    }
+
+    public function test_store_branding_is_public_but_only_admin_can_edit(): void
+    {
+        Storage::fake('public');
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5kAAAAASUVORK5CYII=');
+        $this->putJson('/api/settings', ['logo' => UploadedFile::fake()->create('bad.txt')])
+            ->assertJsonValidationErrors('logo');
+        $this->putJson('/api/settings', [
+            'store_name' => 'Pet House', 'store_description' => 'For happy pets',
+            'logo' => UploadedFile::fake()->createWithContent('logo.png', $png),
+            'cover' => UploadedFile::fake()->createWithContent('cover.png', $png),
+        ])->assertOk();
+        $before = DB::table('inventory_settings')->where('id', 1)->first();
+        Storage::disk('public')->assertExists([$before->logo, $before->cover]);
+        $saved = $this->putJson('/api/settings', [
+            'logo' => UploadedFile::fake()->createWithContent('new.png', $png),
+        ])->assertOk()->json();
+        Storage::disk('public')->assertMissing($before->logo);
+        Storage::disk('public')->assertExists($before->cover);
+        $this->actingAs(User::factory()->create(['role' => 'desk_manager']), 'sanctum');
+        $this->putJson('/api/settings', ['store_description' => 'Changed'])->assertForbidden();
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/catalog')->assertOk()->assertJsonPath('store_description', 'For happy pets')
+            ->assertJsonPath('logo', $saved['logo'])->assertJsonPath('cover', $saved['cover'])
+            ->assertJsonMissingPath('low_stock_alert');
+    }
+
     public function test_catalog_and_product_rules(): void
     {
         $id = $this->product();
@@ -90,8 +197,11 @@ class InventoryWorkflowTest extends TestCase
             ->assertJsonValidationErrors('product_type_id');
         $this->putJson("/api/products/$id", ['quantity' => 1])->assertUnprocessable();
         $this->putJson("/api/products/$id", ['size' => 'L'])->assertOk();
+        $this->product('M2');
         $client = User::factory()->create(['role' => 'client']);
         $this->actingAs($client, 'sanctum');
+        $this->getJson("/api/products?product_id=$id")->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $id);
         foreach (['/api/products?search=Dog', "/api/products/$id"] as $url) {
             $response = $this->getJson($url)->assertOk();
             $row = $response->json('data.0') ?? $response->json('data');
@@ -104,6 +214,57 @@ class InventoryWorkflowTest extends TestCase
         $this->actingAs($client, 'sanctum')->getJson("/api/products/$id")->assertNotFound();
         $this->actingAs($this->admin, 'sanctum')->deleteJson("/api/products/$id")->assertSuccessful();
         $this->assertSoftDeleted('products', ['id' => $id]);
+    }
+
+    public function test_pending_order_is_private_and_confirmed_exactly_once(): void
+    {
+        $id = $this->product();
+        $data = ['product_id' => $id, 'quantity' => 2, 'unit_price' => '10.35',
+            'name' => 'Shopper', 'phone' => '012345678', 'address' => 'Phnom Penh',
+            'user_id' => $this->admin->id, 'status' => 'confirmed', 'total' => '0.01'];
+        $client = User::factory()->create(['role' => 'client']);
+        $this->actingAs($client, 'sanctum');
+        $this->postJson('/api/orders', ['unit_price' => '0.01'] + $data)->assertConflict();
+        $this->postJson('/api/orders', ['quantity' => 0] + $data)->assertUnprocessable();
+        $response = $this->postJson('/api/orders', $data)->assertCreated();
+        $order = $response->json('id');
+        $response->assertExactJson(['id' => $order, 'status' => 'pending', 'total' => '20.70']);
+        $this->assertDatabaseHas('orders', ['id' => $order, 'user_id' => $client->id, 'status' => 'pending']);
+        $this->assertDatabaseCount('stock_transactions', 0);
+        $this->assertDatabaseCount('sales', 0);
+        $confirm = ['status' => 'confirmed'];
+        foreach ([$client, User::factory()->create(['role' => 'desk_manager'])] as $user) {
+            $this->actingAs($user, 'sanctum')->getJson('/api/orders?status=pending')->assertForbidden();
+            $this->patchJson("/api/orders/$order", $confirm)->assertForbidden();
+        }
+        $this->actingAs($this->admin, 'sanctum');
+        $this->getJson('/api/orders?status=pending')->assertOk()->assertJsonPath('data.0.address', 'Phnom Penh');
+        $this->patchJson("/api/orders/$order", $confirm)->assertUnprocessable();
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseHas('orders', ['id' => $order, 'status' => 'pending']);
+        $this->postJson('/api/stock/in', ['product_id' => $id, 'quantity' => 3])->assertCreated();
+        $sale = $this->patchJson("/api/orders/$order", $confirm)->assertOk()
+            ->assertJsonPath('status', 'confirmed')->json('sale_id');
+        $this->patchJson("/api/orders/$order", $confirm)->assertConflict();
+        $this->assertDatabaseHas('sales', ['id' => $sale, 'total_amount' => '20.70']);
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('stock_transactions', 2);
+        $this->assertDatabaseHas('products', ['id' => $id, 'quantity' => 1]);
+    }
+
+    public function test_order_price_changes_require_review_and_rejection_preserves_stock(): void
+    {
+        $id = $this->product();
+        $this->postJson('/api/stock/in', ['product_id' => $id, 'quantity' => 4])->assertCreated();
+        $this->actingAs(User::factory()->create(['role' => 'client']), 'sanctum');
+        $order = $this->postJson('/api/orders', ['product_id' => $id, 'quantity' => 1, 'unit_price' => '10.35',
+            'name' => 'Customer', 'phone' => '012345678', 'address' => 'Street 1'])->assertCreated()->json('id');
+        $this->assertDatabaseHas('products', ['id' => $id, 'quantity' => 4]);
+        $this->actingAs($this->admin, 'sanctum')->putJson("/api/products/$id", ['selling_price' => '20.00'])->assertOk();
+        $this->patchJson("/api/orders/$order", ['status' => 'confirmed'])->assertConflict();
+        $this->patchJson("/api/orders/$order", ['status' => 'rejected'])->assertOk()->assertJsonPath('status', 'rejected');
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseHas('products', ['id' => $id, 'quantity' => 4]);
     }
 
     public function test_inventory_and_invoice_are_atomic_and_private(): void

@@ -4,11 +4,15 @@ import api, {
 } from '../api/axios';
 
 const authService = {
+    updateProfile: async data => (await api.post('/me', data)).data.user,
+    photo: async () => (await api.get('/me/photo', { responseType: 'blob' })).data,
+    changePassword: data => api.patch('/me/password', data),
 
-    login: async (credentials) => {
+    register: async data => (await api.post('/register', data)).data,
+    login: async (credentials, verifying = false) => {
 
         const response = await api.post(
-            '/login',
+            verifying ? '/register/verify' : '/login',
             credentials
         );
 

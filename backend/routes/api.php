@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ProductController;
@@ -15,17 +16,28 @@ use Illuminate\Support\Facades\Route;
 Route::get('/catalog', [ProductController::class, 'index'])
     ->middleware('throttle:60,1')->name('public.catalog');
 
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1,signup');
+Route::post('/register/verify', [AuthController::class, 'verify'])->middleware('throttle:15,5,verify');
+
 Route::post('/login', [AuthController::class, 'login'])
-    ->middleware('throttle:5,1');
+    ->middleware('throttle:15,0.5');
 
 Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/me', [AuthController::class, 'me']);
+    Route::get('/me/photo', [AuthController::class, 'photo']);
+    Route::post('/me', [AuthController::class, 'updateProfile'])->middleware('throttle:10,1');
+    Route::patch('/me/password', [AuthController::class, 'changePassword'])->middleware('throttle:5,1');
 
     Route::post('/logout', [AuthController::class, 'logout']);
 
+    Route::post('/orders', [OrderController::class, 'store'])->middleware(['role:client', 'throttle:10,1,orders']);
+
     Route::middleware(['auth:sanctum', 'role:admin'])
         ->group(function () {
+
+            Route::get('/orders', [OrderController::class, 'index']);
+            Route::patch('/orders/{id}', [OrderController::class, 'review'])->whereNumber('id');
 
             Route::get('/settings', [SettingsController::class, 'show']);
             Route::put('/settings', [SettingsController::class, 'update']);
