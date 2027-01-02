@@ -3,11 +3,15 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\OrderReceipt;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\User;
 use App\Services\SaleService;
+use App\Services\StoreBranding;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 class OrderController extends Controller
 {
@@ -66,6 +70,18 @@ class OrderController extends Controller
                     'note' => "Store order #{$order->id}",
                 ], $request->user());
                 $order->sale_id = $sale->id;
+                DB::afterCommit(function () use ($order, $sale) {
+                    try {
+                        $email = User::findOrFail($order->user_id)->email;
+                        Mail::to($email)->send(new OrderReceipt(
+                            StoreBranding::publicData()['store_name'] ?? 'HH Store',
+                            $sale->invoice_number,
+                            $order->only(['id', 'product_name', 'size', 'quantity', 'unit_price', 'total']),
+                        ));
+                    } catch (\Throwable $error) {
+                        report($error);
+                    }
+                });
             }
             $order->status = $status;
             $order->reviewed_by = $request->user()->id;

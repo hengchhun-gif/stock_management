@@ -36,7 +36,7 @@ class UserController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:7', 'max:7', 'confirmed'],
+            'password' => ['required', 'string', 'min:7', 'max:39', 'confirmed'],
             'role' => ['required', Rule::in([
                 'desk_manager',
                 'client'
@@ -121,7 +121,7 @@ class UserController extends Controller
                 'required',
                 'string',
                 'min:7',
-                'max:7',
+                'max:32',
                 'confirmed'
             ],
         ]);

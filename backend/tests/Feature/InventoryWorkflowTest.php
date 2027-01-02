@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Mail\OrderReceipt;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -248,6 +250,7 @@ class InventoryWorkflowTest extends TestCase
 
     public function test_pending_order_is_private_and_confirmed_exactly_once(): void
     {
+        Mail::fake();
         $id = $this->product();
         $data = ['product_id' => $id, 'quantity' => 2, 'unit_price' => '10.35',
             'name' => 'Shopper', 'phone' => '012345678', 'address' => 'Phnom Penh',
@@ -273,17 +276,48 @@ class InventoryWorkflowTest extends TestCase
         $this->assertDatabaseCount('sales', 0);
         $this->assertDatabaseHas('orders', ['id' => $order, 'status' => 'pending']);
         $this->postJson('/api/stock/in', ['product_id' => $id, 'quantity' => 3])->assertCreated();
+        Mail::assertNothingSent();
         $sale = $this->patchJson("/api/orders/$order", $confirm)->assertOk()
             ->assertJsonPath('status', 'confirmed')->json('sale_id');
         $this->patchJson("/api/orders/$order", $confirm)->assertConflict();
+        Mail::assertSent(OrderReceipt::class, 1);
+        Mail::assertSent(OrderReceipt::class, function (OrderReceipt $mail) use ($client, $sale, $order) {
+            $mail->assertSeeInHtml("Order #$order confirmed")
+                ->assertSeeInHtml(DB::table('sales')->where('id', $sale)->value('invoice_number'))
+                ->assertSeeInHtml('Dog cage')->assertSeeInHtml('Size M')
+                ->assertSeeInHtml('2 × $10.35')->assertSeeInHtml('Total USD $20.70')
+                ->assertDontSeeInHtml('7.10');
+
+            return $mail->hasTo($client->email);
+        });
         $this->assertDatabaseHas('sales', ['id' => $sale, 'total_amount' => '20.70']);
         $this->assertDatabaseCount('sales', 1);
         $this->assertDatabaseCount('stock_transactions', 2);
         $this->assertDatabaseHas('products', ['id' => $id, 'quantity' => 1]);
     }
 
+    public function test_receipt_failure_preserves_confirmed_sale(): void
+    {
+        $id = $this->product();
+        $this->postJson('/api/stock/in', ['product_id' => $id, 'quantity' => 1])->assertCreated();
+        $client = User::factory()->create(['role' => 'client']);
+        $order = $this->actingAs($client, 'sanctum')->postJson('/api/orders', [
+            'product_id' => $id, 'quantity' => 1, 'unit_price' => '10.35',
+            'name' => 'Shopper', 'phone' => '012345678', 'address' => 'Phnom Penh',
+        ])->assertCreated()->json('id');
+
+        Mail::shouldReceive('to')->once()->with($client->email)->andReturnSelf();
+        Mail::shouldReceive('send')->once()->andThrow(new \RuntimeException('Simulated SMTP failure'));
+        $sale = $this->actingAs($this->admin, 'sanctum')
+            ->patchJson("/api/orders/$order", ['status' => 'confirmed'])
+            ->assertOk()->assertJsonPath('status', 'confirmed')->json('sale_id');
+        $this->assertDatabaseHas('sales', ['id' => $sale, 'total_amount' => '10.35']);
+        $this->assertDatabaseHas('products', ['id' => $id, 'quantity' => 0]);
+    }
+
     public function test_order_price_changes_require_review_and_rejection_preserves_stock(): void
     {
+        Mail::fake();
         $id = $this->product();
         $this->postJson('/api/stock/in', ['product_id' => $id, 'quantity' => 4])->assertCreated();
         $this->actingAs(User::factory()->create(['role' => 'client']), 'sanctum');
@@ -293,6 +327,7 @@ class InventoryWorkflowTest extends TestCase
         $this->actingAs($this->admin, 'sanctum')->putJson("/api/products/$id", ['selling_price' => '20.00'])->assertOk();
         $this->patchJson("/api/orders/$order", ['status' => 'confirmed'])->assertConflict();
         $this->patchJson("/api/orders/$order", ['status' => 'rejected'])->assertOk()->assertJsonPath('status', 'rejected');
+        Mail::assertNothingSent();
         $this->assertDatabaseCount('sales', 0);
         $this->assertDatabaseHas('products', ['id' => $id, 'quantity' => 4]);
     }

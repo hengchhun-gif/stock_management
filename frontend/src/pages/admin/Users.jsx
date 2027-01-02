@@ -56,7 +56,7 @@ export default function Users() {
                                 <option value="client">Client</option><option value="desk_manager">Desk Manager</option>
                             </select></label>
                         </>}
-                        {(!user.id || mode==='Reset password') && <Field label="New password (12–72 characters)" type="password" autoComplete="new-password" name="password" required minLength={12} maxLength={72}/>}
+                        {(!user.id || mode==='Reset password') && <Field label="New password (7–32 characters)" type="password" autoComplete="new-password" name="password" required minLength={7} maxLength={32    }/>}
                         {mode==='Reset password' && <Field label="Confirm password" type="password" autoComplete="new-password" name="password_confirmation" required/>}
                     </div>
                     <button className="primary mr-2">Save</button>
