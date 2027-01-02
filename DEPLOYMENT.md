@@ -54,3 +54,13 @@ On a new development machine provision an empty test database and run `php artis
 ## Customer verification email
 
 Configure Laravel's MAIL_MAILER=smtp, MAIL_HOST, MAIL_PORT, MAIL_SCHEME, MAIL_USERNAME, MAIL_PASSWORD and MAIL_FROM_ADDRESS privately with the sending provider's settings. Keep credentials out of source control. Use a verified sender and a shared persistent cache supporting locks for multiple backend instances. Refresh cached configuration after changes. Test delivery to a controlled Gmail inbox before opening registration. Local log delivery records codes in the private Laravel log and sends no email.
+
+## Live dashboards
+
+Install locked Composer and npm dependencies. On a new installation copy the Reverb settings from both .env.example files. Set BROADCAST_CONNECTION=reverb and generate separate random values for REVERB_APP_KEY and REVERB_APP_SECRET. Copy only the public app key to VITE_REVERB_APP_KEY. Keep the secret on the backend. Restart Laravel and Vite after configuration changes.
+
+For local development run php artisan reverb:start in a separate backend terminal. Defaults use 127.0.0.1 port 8080. No queue worker is required for these synchronous notifications.
+
+For production supervise Reverb, restrict REVERB_ALLOWED_ORIGINS to comma-separated frontend hostnames and proxy the /app WebSocket endpoint with TLS and upgrade headers. Keep the publishing endpoint internal. Point REVERB_HOST, REVERB_PORT and REVERB_SCHEME at the server reachable by Laravel. Set VITE_REVERB_HOST to the public socket hostname, VITE_REVERB_SCHEME to https and VITE_REVERB_PORT to 443 before building. Restart Reverb after deployments.
+
+Check a stock receipt with a second staff session watching the dashboard. Verify that clients cannot subscribe and that the dashboard catches up when Reverb reconnects.

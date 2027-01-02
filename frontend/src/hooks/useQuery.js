@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { getErrorMessage } from '../utils/errorHandler'
 
 // Use stable service functions. Ignore responses for old filters and pages.
 export function useQuery(service, params = {}) {
     const [revision, bump] = useState(0)
+    const reload = useCallback(() => bump(n => n + 1), [])
     const key = JSON.stringify([params, revision])
     const [result, setResult] = useState({})
     useEffect(() => {
@@ -20,7 +21,7 @@ export function useQuery(service, params = {}) {
         ...(ready ? result : {}),
         previousData: service === result.service ? result.data : undefined,
         loading: Boolean(service && !ready),
-        reload: () => bump(n => n + 1),
+        reload,
     }
 }
 

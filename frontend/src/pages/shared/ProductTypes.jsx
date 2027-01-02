@@ -15,7 +15,6 @@ import {
     Trash2,
     Search,
     ArrowLeft,
-    RefreshCw,
     ArrowRight,
 } from 'lucide-react';
 
@@ -296,14 +295,6 @@ function CategoryTypes({ categoryId }) {
                     />
 
                 </div>
-
-                <button
-                    onClick={fetchTypes}
-                    className="flex items-center gap-2 border border-slate-300 rounded-lg px-4 py-2"
-                >
-                    <RefreshCw size={18} />
-                    Refresh
-                </button>
 
             </div>
 
