@@ -1,4 +1,4 @@
-import { useQuery } from '../../hooks/useQuery';
+import { useDashboardRealtime } from '../../hooks/useDashboardRealtime';
 
 import {
     DollarSign,
@@ -7,7 +7,6 @@ import {
     Boxes,
     ShoppingCart,
     AlertTriangle,
-    RefreshCw,
     FolderTree,
     Warehouse,
 } from 'lucide-react';
@@ -86,7 +85,7 @@ async function loadDashboard() {
 
 export default function AdminDashboard() {
     const {user} = useAuth();
-    const {data, loading, error, reload:fetchDashboard} = useQuery(loadDashboard);
+    const {data, loading, error, reload:fetchDashboard} = useDashboardRealtime(loadDashboard);
     const dashboard = data?.dashboardResponse;
     const salesReport = data?.salesResponse.report ?? [];
     const topProducts = data?.topProductsResponse.products ?? [];
@@ -148,18 +147,6 @@ export default function AdminDashboard() {
                     </p>
 
                 </div>
-
-                <button
-                    onClick={fetchDashboard}
-                    disabled={loading}
-                    className="flex items-center gap-2 bg-white border border-slate-200 px-4 py-2.5 rounded-lg hover:bg-slate-50"
-                >
-
-                    <RefreshCw size={18} />
-
-                    Refresh
-
-                </button>
 
             </div>
 

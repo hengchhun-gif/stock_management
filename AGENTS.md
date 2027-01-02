@@ -591,6 +591,10 @@ The orders migration ran locally and on isolated PostgreSQL. Lint, build and 17 
 
 Users with product creation and manage_stock permissions can enter initial_stock on active products. Positive amounts create a Stock IN in the same database transaction. Blank or zero starts at zero. Use Inventory for later changes. Frontend lint and build passed. Both new PostgreSQL tests passed. The full suite passed 18 of 19 tests with a password validation failure in test_user_administration. Browser verification remains pending.
 
+### Dashboard WebSocket updates
+
+Run php artisan reverb:start from backend alongside Laravel and Vite. Staff dashboards subscribe to private-dashboard and reload their own authorized API results after successful inventory, catalog, sale, confirmed order and permission writes. Manual Refresh buttons were removed from both dashboards, Categories and Product Types. Error retry remains available. Frontend lint and build passed after removal. See DEPLOYMENT.md for configuration. Lint, build, channel authorization, notification tests and a local Reverb subscription and event delivery passed. Isolated PostgreSQL passed 20 of 21 tests. User administration password validation still fails. Browser checks remain pending.
+
 ## 16. Local Development
 
 Store settings added on 2026-12-26. Admins can change the public heading and browser tab title in Settings. View Store opens the public homepage in a new tab. The default is HH Store. The local migration, lint, build and isolated PostgreSQL suite (9 tests, 141 assertions) passed. Browser checks remain pending.

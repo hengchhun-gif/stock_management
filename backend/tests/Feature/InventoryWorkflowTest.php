@@ -45,6 +45,36 @@ class InventoryWorkflowTest extends TestCase
             ->assertCreated()->assertJsonPath('data.quantity', 0)->json('data.id');
     }
 
+    public function test_dashboard_subscription_is_staff_only(): void
+    {
+        config(['broadcasting.default' => 'reverb',
+            'broadcasting.connections.reverb.key' => 'test',
+            'broadcasting.connections.reverb.secret' => 'test',
+            'broadcasting.connections.reverb.app_id' => 'test']);
+        // PHPUnit boots with the null broadcaster. Register channels on the test driver.
+        require base_path('routes/channels.php');
+        $channel = ['socket_id' => '123.456', 'channel_name' => 'private-dashboard'];
+        $this->postJson('/api/broadcasting/auth', $channel)->assertOk()->assertJsonStructure(['auth']);
+        $this->actingAs(User::factory()->create(['role' => 'desk_manager']), 'sanctum');
+        $this->postJson('/api/broadcasting/auth', $channel)->assertOk()->assertJsonStructure(['auth']);
+        $this->actingAs(User::factory()->create(['role' => 'client']), 'sanctum');
+        $this->postJson('/api/broadcasting/auth', $channel)->assertForbidden();
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/broadcasting/auth', $channel)->assertUnauthorized();
+    }
+
+    public function test_dashboard_notification_follows_successful_writes_only(): void
+    {
+        $event = \App\Events\DashboardUpdated::class;
+        \Illuminate\Support\Facades\Event::fake([$event]);
+        $id = $this->product();
+        $this->postJson('/api/stock/out', ['product_id' => $id, 'quantity' => 1])->assertUnprocessable();
+        $this->getJson('/api/dashboard')->assertOk();
+        \Illuminate\Support\Facades\Event::assertDispatchedTimes($event, 1);
+        $this->postJson('/api/stock/in', ['product_id' => $id, 'quantity' => 1])->assertSuccessful();
+        \Illuminate\Support\Facades\Event::assertDispatchedTimes($event, 2);
+    }
+
     public function test_initial_stock_is_recorded_only_on_creation(): void
     {
         foreach ([-1, 1.5, 1000001] as $invalid) {

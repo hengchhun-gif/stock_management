@@ -9,7 +9,6 @@ import {
     Pencil,
     Trash2,
     Folder,
-    RefreshCw,
 } from 'lucide-react';
 
 import { useAuth } from '../../hooks/useAuth';
@@ -240,7 +239,7 @@ export default function Categories() {
             )}
 
 
-            {/* Search and refresh */}
+            {/* Search */}
 
             <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-3">
 
@@ -263,21 +262,6 @@ export default function Categories() {
                     />
 
                 </div>
-
-                <button
-                    onClick={fetchCategories}
-                    disabled={loading}
-                    className="flex items-center gap-2 border border-slate-300 px-4 py-2 rounded-lg hover:bg-slate-50"
-                >
-
-                    <RefreshCw
-                        size={18}
-                        className={loading ? 'animate-spin' : ''}
-                    />
-
-                    Refresh
-
-                </button>
 
             </div>
 

@@ -16,7 +16,12 @@ return Application::configure(
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', [
+        'prefix' => 'api',
+        'middleware' => ['api', 'auth:sanctum', 'role:admin,desk_manager'],
+    ])
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->api(append: [\App\Http\Middleware\NotifyDashboard::class]);
         if (env('RAILWAY_ENVIRONMENT_ID')) {
             $middleware->trustProxies(
                 at: '*',
